@@ -47,7 +47,11 @@ function makeFoe(sc,max,boss_){const g=new T.Group(),m=std(new T.Color().setHSL(
  if(boss_){spikes(g.children[0],.8,22,.7,std(0xff3030));for(let i=-2;i<3;i++)cone(.12,.9,0xffcc55,g,i*.2,2.4,0)}
  const arms=[-1,1].map(k=>{const o=piv(k*.8,.8,0);limb(o,V(),V(k*.6,-.8,.2),.3,.22,m);const e=new T.Group();e.position.set(k*.6,-.8,.2);o.add(e);limb(e,V(),V(k*.1,-.8,.4),.24,.3,m);o.elbow=e;o.fist=new T.Object3D();o.fist.position.set(k*.1,-.8,.4);e.add(o.fist);return o});
  const legs=[-1,1].map(k=>{const o=piv(k*.4,-.4,0);limb(o,V(),V(k*.2,-1.3,.1),.35,.25,m);return o});
- const f={g,arms,legs,head:hd,off:[],v:V(),spin:V(),hp:max,max,boss:boss_,cool:2,atk:0,dead:0,t:rnd(0,6)};foes.push(f);
+ const type=boss_||wave<2&&lv<3?0:Math.random()*4|0;let shield=null;
+ if(type===1)for(const k of[-1,1]){const w=cone(.6,2.4,0x88ccff,g,k*1.5,1,-.6);w.rotation.z=-k*1.3;w.scale.z=.15}
+ if(type===2){const b=ball(.55,basic(0xff8a20),g,0,.3,.7);spikes(b,.55,14,.3,std(0x222222))}
+ if(type===3){shield=M(new T.CylinderGeometry(1.1,1.1,.2,24),0x8d99a6,g,0,.2,1.5);shield.rotation.x=Math.PI/2}
+ const f={type,shield,frozen:0,g,arms,legs,head:hd,off:[],v:V(),spin:V(),hp:max,max,boss:boss_,cool:2,atk:0,dead:0,t:rnd(0,6)};foes.push(f);
  const q=rnd(0,6.3),r=rnd(20,35);g.position.set(Math.cos(q)*r,boss_?10:4,Math.sin(q)*r);g.scale.setScalar(sc);return f}
 let wave=0,pause=0,safe=0;
 function nextWave(){wave++;pause=0;if(lv%5===0&&wave===3)makeFoe(4+chap()*.5,900+lv*90,true);else for(let i=0;i<Math.min(7,1+wave+chap());i++)makeFoe(rnd(1,1.5+chap()*.15),60+lv*12,false)}
@@ -55,7 +59,7 @@ function clearFoes(){foes.forEach(f=>scene.remove(f.g));foes.length=0;hands.forE
 const drops=[...Array(160)].map(()=>({o:ball(.12,basic(0x9a0f55),scene,0,-50,0),v:V(),t:0}));let di=0;
 function splash(p,n,sc,col){for(let i=0;i<n;i++){const d=drops[di++%160];d.o.position.copy(p);d.o.scale.setScalar(sc*rnd(.4,1.3));d.o.material.color.set(col||0x9a0f55);d.v.set(rnd(-9,9),rnd(0,12),rnd(-9,9));d.t=1.2}}
 let state='title',hp=100,power=1,zeroG=false,extra=false;const holes=[];
-function hurt(f,n,push){if(f.dead)return;f.hp-=n*power;if(n>5)splash(f.g.position.clone().setY(f.g.position.y+f.g.scale.x*.8),Math.min(16,n/3|0),f.g.scale.x);if(push){f.v.addScaledVector(push,f.boss?.15:1);f.spin.set(rnd(-4,4),rnd(-4,4),rnd(-4,4))}if(f.hp<=0){f.dead=4;power=Math.min(2.5,power+.06);splash(f.g.position,40,f.g.scale.x*1.5)}}
+function hurt(f,n,push){if(f.dead)return;const shield=f.type===3&&n<60&&!f.broken;f.hp-=n*power*(form>=0?FORMS[form][3]:1)*(shield?.35:1);if((form===3||form===6)&&!f.boss)f.frozen=3;if(shield&&n>30){f.broken=true;f.shield.visible=false;say('Kilpi hajosi!')}if(n>5)splash(f.g.position.clone().setY(f.g.position.y+f.g.scale.x*.8),Math.min(16,n/3|0),f.g.scale.x);if(push){f.v.addScaledVector(push,f.boss?.15:1);f.spin.set(rnd(-4,4),rnd(-4,4),rnd(-4,4))}if(f.hp<=0){f.dead=4;power=Math.min(2.5,power+.06);splash(f.g.position,40,f.g.scale.x*1.5);if(f.type===2){ringFx(f.g.position.clone(),0xff8a20);splash(f.g.position,60,2,0xff8a20);for(const e of foes)if(e!==f&&e.g.position.distanceTo(f.g.position)<14)hurt(e,80,e.g.position.clone().sub(f.g.position).setLength(30).setY(15))}}}
 const nearest=(p,r)=>foes.find(f=>!f.dead&&p.distanceTo(f.g.position)<f.g.scale.x*1.6+r);
 // kädet ja 10 asetta
 const NAMES=['Isot kourat','Piikkikädet','Nyrkki','Piikkipallo','Musta aukko','Aukkonyrkki','Sateenkaarinyrkki','Piikkiaukkonyrkki','Harppuuna','Laser'];
@@ -71,12 +75,12 @@ const hands=[0,1].map(i=>{const c=R.xr.getController(i),g=R.xr.getControllerGrip
   o.visible=!w;return o});
  h.up=M(new T.CylinderGeometry(.11,.14,1,12),VOID,rig);h.low=M(new T.CylinderGeometry(.075,.11,1,12),VOID,rig);h.elb=ball(.11,VOID,rig,0,0,0);
  h.line=M(new T.CylinderGeometry(1,1,1,8),basic(0xff3060),scene);h.line.visible=false;
- c.addEventListener('connected',e=>h.src=e.data);c.addEventListener('selectstart',()=>{if(state==='title')pick();else fire(h)});
+ c.addEventListener('connected',e=>h.src=e.data);c.addEventListener('selectstart',()=>{if(state==='title')pick();else if(form<0)fire(h)});
  c.addEventListener('squeezestart',()=>{if(state!=='play')return;h.sq=true;let f=foes.find(f=>!f.dead&&f.atk>0&&h.p.distanceTo(f.arms[1].fist.getWorldPosition(V()))<f.g.scale.x*.9+size*.3);
   if(f){h.fist=f;f.atk=0;splash(h.p,8,size*.3,0xffdd55);return}
   for(const e of foes){if(e.dead)continue;const part=(e.boss?(e.hp<e.max*.2?[e.head]:[]):[e.head,...e.arms]).find(q=>q.parent!==scene&&h.p.distanceTo((q.fist||q).getWorldPosition(V()))<e.g.scale.x*.7+size*.15);if(part){h.rip={f:e,part,from:h.p.clone()};buzz(h,.7);return}}
   f=nearest(h.p,size*.35);if(!f){const d=dirOf(h);let best=.85;for(const e of foes){const t=e.g.position.clone().sub(h.p).normalize().dot(d);if(!e.dead&&t>best){best=t;f=e}}}if(f&&(lv>=2||h.p.distanceTo(f.g.position)<f.g.scale.x*2+size*.5)){h.held=f;h.dist=Math.max(size*.5,h.p.distanceTo(f.g.position))}});
- c.addEventListener('squeezeend',()=>{h.sq=false;h.leg=null;if(h.held){h.held.v.copy(h.vel).multiplyScalar(1+h.dist/size/3).clampLength(0,h.held.boss?15:90);h.held=null}h.fist=null;h.rip=null});
+ c.addEventListener('squeezeend',()=>{h.sq=false;h.leg=null;if(h.held){h.held.from=h.held.g.position.clone();h.held.v.copy(h.vel).multiplyScalar(1+h.dist/size/3).clampLength(0,h.held.boss?15:90);h.held=null}h.fist=null;h.rip=null});
  return h});
 const dirOf=h=>V(0,0,-1).applyQuaternion(h.c.getWorldQuaternion(new T.Quaternion()));
 function fire(h){if(h.w===3){h.out=!h.out;h.flail.position.copy(h.p);h.fv.copy(h.vel).addScaledVector(dirOf(h),size*6)}
@@ -86,11 +90,11 @@ const extraArms=new T.Group();rig.add(extraArms);
 const ex=[0,1,2,3,4,5].map(i=>{const k=i%2?1:-1,a=new T.Group();a.position.set(k*.3,-.25-Math.floor(i/2)*.22,.1);extraArms.add(a);limb(a,V(),V(k*.55,.12,-.25),.09,.07,VOID);limb(a,V(k*.55,.12,-.25),V(k*.6,.2,-.75),.075,.055,VOID);const q=ball(.11,VOID,a,k*.6,.2,-.75);for(let j=-1;j<2;j++)cone(.025,.14,basic(0xd9b8ff),q,j*.06,0,-.15).rotation.x=-Math.PI/2;return a});extraArms.visible=false;
 // teksti
 const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const cx=cv.getContext('2d'),tex=new T.CanvasTexture(cv),panel=M(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}),rig);panel.renderOrder=9;let shown='';
-function draw(){const k=[state,hp|0,hands[0].w,hands[1].w,power.toFixed(1),wave,lv,foes[0]&&foes[0].meter!=null?foes[0].meter*50|0:-1,cur,map,use.join(),foes.length,foes[0]&&foes[0].boss?foes[0].hp|0:0].join();if(k===shown)return;shown=k;cx.clearRect(0,0,1024,512);cx.textAlign='center';
+function draw(){const k=[state,hp|0,hands[0].w,hands[1].w,power.toFixed(1),wave,msg,form,Math.ceil(formT),Math.ceil(cd),lv,foes[0]&&foes[0].meter!=null?foes[0].meter*50|0:-1,cur,map,use.join(),foes.length,foes[0]&&foes[0].boss?foes[0].hp|0:0].join();if(k===shown)return;shown=k;cx.clearRect(0,0,1024,512);cx.textAlign='center';
  const t=(s,y,z,c='#fff')=>{cx.fillStyle=c;cx.font='bold '+z+'px sans-serif';cx.fillText(s,512,y)};
  if(state==='title'){cx.fillStyle='#12051ff2';cx.fillRect(0,0,1024,512);t(lv>30?'TARINA LÄPÄISTY!':'Taso '+lv+' / 30',45,44,'#c48bff'),t(STORY[chap()],82,24),GIFT[lv]&&t('Uusi voima: '+GIFT[lv],445,30,'#7dffb0');
   [...NAMES.map((n,i)=>!open_(i)?'🔒 taso '+UNL[i]:(use[i]?'✔ ':'✖ ')+n),'Kartta: '+MAPS[map],'▶ ALOITA'].forEach((n,i)=>{cx.textAlign='left';cx.font='bold 32px sans-serif';cx.fillStyle=i===cur?'#ffd24a':'#fff';cx.fillText((i===cur?'> ':'')+n,i<6?80:560,125+(i%6)*55)});cx.textAlign='center';t('Oikea sauva: siirry · Liipaisin: valitse',490,26)}
- else t(NAMES[hands[0].w]+' | '+NAMES[hands[1].w]+'   HP '+(hp|0)+'   Voima x'+power.toFixed(1),45,30),t(foes[0]&&foes[0].boss?'LOPPUBOSSI '+Math.max(0,foes[0].hp|0)+' / '+foes[0].max+(foes[0].meter!=null?'  TYÖNNÄ! '+(foes[0].meter*100|0)+'%':''):'Taso '+lv+' · Aalto '+wave+' / 3',95,34,'#ff9ad5');tex.needsUpdate=true}
+ else t(NAMES[hands[0].w]+' | '+NAMES[hands[1].w]+'   HP '+(hp|0)+'   Voima x'+power.toFixed(1),45,30),t(foes[0]&&foes[0].boss?'LOPPUBOSSI '+Math.max(0,foes[0].hp|0)+' / '+foes[0].max+(foes[0].meter!=null?'  TYÖNNÄ! '+(foes[0].meter*100|0)+'%':''):'Taso '+lv+' · Aalto '+wave+' / 3',95,34,'#ff9ad5');if(state==='play'){t(msg,150,34,'#ffd24a');t(form>=0?FORMS[form][0]+' '+Math.ceil(formT)+' s':lv<6?'':cd>0?'Muutos: cooldown '+Math.ceil(cd)+' s':'Kädet ylös + molemmat liipaisimet: muutu',195,28,'#7dffb0')}tex.needsUpdate=true}
 const maps=[0,1,2].map(()=>{const g=new T.Group();scene.add(g);return g}),MAPS=['Avaruus','Kaupunki','Laavamaa'];let map=0,cur=11;const use=NAMES.map(()=>true);
 scene.children.filter(o=>o.geometry&&o.geometry.type==='DodecahedronGeometry').forEach(o=>maps[0].add(o));
 for(let i=0;i<70;i++){const a=i*2.4,r=28+i*1.1,h=rnd(6,22),x=Math.cos(a)*r,z=Math.sin(a)*r,b=M(new T.BoxGeometry(5,h,5),0x4a5568,maps[1],x,h/2,z);for(let y=2;y<h;y+=3)M(new T.BoxGeometry(5.1,.9,5.1),basic(0xffd98a),maps[1],x,y,z);if(i<30){cone(rnd(3,7),rnd(8,20),0x2a1210,maps[2],x*1.2,5,z*1.2);const q=M(new T.CircleGeometry(rnd(2,6),20),basic(0xff5a10),maps[2],Math.cos(a+1)*r*.7,.05,Math.sin(a+1)*r*.7);q.rotation.x=-Math.PI/2}}
@@ -119,6 +123,32 @@ function special(f,dt){const sc=f.g.scale.x,g=f.g;if(!f.big&&f.hp<f.max/2){f.big
   if(leg.vel.length()>size*3||size>leg.size0*1.2){f.v.copy(leg.vel).clampLength(0,40).y+=15;hurt(f,f.max*.08);leg.leg=null;leg.sq=false}return true}
  return false}
 map=chap()%3;setMap();
+// muodonmuutokset: nimi, väri, koko, voima, kyky
+const FORMS=[['Magmajätti',0xff6a14,10,3,'lyö maahan: maanjäristys'],['Tähtikruunu',0xffe08a,9,3,'liipaisin: tähtiaalto'],['Kristallipeto',0x28d8c0,6,2.5,'liipaisin: kristallit'],['Jäävaltias',0x9fe8ff,7,2.5,'iskut jäädyttävät'],['Myrskyhaukka',0x6a7bff,7,2.5,'liipaisin: salamaketju'],['Aukkokuningas',0xc03cff,8,3,'liipaisin: imee viholiset'],['Maailmanmurskaaja',0xff2050,18,8,'kaikki voimat (taso 30)']];
+let form=-1,formT=0,cd=0,oldSize=4,gest=false,msg='',msgT=0,best=0;try{best=+localStorage.getItem('voidThrow')||0}catch(e){}
+const say=t=>{msg=t;msgT=4};
+const gloves=hands.map(h=>{const o=new T.Group(),m=new T.MeshStandardMaterial({color:0xffffff,emissive:0x000000,roughness:.4});h.g.add(o);ball(.14,m,o,0,0,-.04);spikes(o,.14,16,.14,m);const l=[0,1].map(i=>{const q=M(new T.TorusGeometry(.19+i*.05,.012,8,28),m,o);return q});o.visible=false;return{o,m,l}});
+const shards=[],flash=[];
+function zap(a,b,col){const d=b.clone().sub(a),o=M(new T.CylinderGeometry(1,1,1,6),basic(col),scene);o.position.copy(a).addScaledVector(d,.5);o.scale.set(size*.03,d.length(),size*.03);o.quaternion.setFromUnitVectors(UP,d.normalize());flash.push({o,t:.15})}
+function ringFx(p,col){const r=M(new T.TorusGeometry(1,.2,8,32),basic(col),scene);r.position.copy(p);r.rotation.x=Math.PI/2;rings.push({r,t:0})}
+const alive=()=>foes.filter(f=>!f.dead);
+function setForm(i){if(form<0){oldSize=size;formT=180}form=i;const F=FORMS[i];size=F[2];gloves.forEach(q=>{q.o.visible=true;q.m.color.set(F[1]);q.m.emissive.set(F[1])});say(F[0]+': '+F[4]);ringFx(rig.position.clone().setY(1),F[1]);splash(rig.position.clone().setY(size),60,size*.5,F[1])}
+function endForm(){if(form<0)return;form=-1;cd=90;size=oldSize;gloves.forEach(q=>q.o.visible=false);hands.forEach(h=>h.models[h.w].visible=true);say('Muoto päättyi')}
+function cast(h){const F=FORMS[form],d=dirOf(h),any=form===6,list=alive();h.fcd=1.2;
+ if(form===1||any){ringFx(rig.position.clone().setY(2),F[1]);for(const f of list)if(f.g.position.distanceTo(rig.position)<60)hurt(f,any?90:45,f.g.position.clone().sub(rig.position).setLength(25));h.fcd=4}
+ if(form===2||any){for(let k=-2;k<3;k++){const o=cone(size*.04,size*.25,basic(0x28d8c0),scene,0,0,0),v=d.clone().add(V(k*.07,0,k*.04)).normalize();o.position.copy(h.p);o.quaternion.setFromUnitVectors(UP,v);shards.push({o,v:v.multiplyScalar(70),t:2})}h.fcd=Math.min(h.fcd,any?4:.5)}
+ if(form===4||any){let from=h.p,left=list.slice();for(let k=0;k<4&&left.length;k++){left.sort((a,b)=>a.g.position.distanceTo(from)-b.g.position.distanceTo(from));const f=left.shift();zap(from,f.g.position,0x9fb0ff);hurt(f,any?70:40);from=f.g.position}}
+ if(form===5){const c=h.p.clone().addScaledVector(d,size*4);ringFx(c,F[1]);for(const f of list){f.v.addScaledVector(c.clone().sub(f.g.position).normalize(),f.boss?8:35);hurt(f,30)}h.fcd=2}}
+function forms(dt,head_){msgT-=dt;if(msgT<0)msg='';cd-=dt;
+ const up=hands.every(h=>h.p.y>head_.y&&h.trig>.8);
+ if(state!=='play'){endForm();return}
+ if(up&&!gest){if(lv<6)say('Muodonmuutos aukeaa tasolla 6');else if(form<0&&cd>0)say('Cooldown '+Math.ceil(cd)+' s');else{let n=(form+1)%7;if(n===6&&lv<30)n=0;setForm(n)}}gest=up;
+ if(form>=0){formT-=dt;hands.forEach((h,i)=>{h.models[h.w].visible=false;h.out=false;h.flail.visible=false;h.links.forEach(o=>o.visible=false);h.copies.forEach(c=>c.visible=false);h.fcd=(h.fcd||0)-dt;gloves[i].l.forEach((q,k)=>{q.rotation.x+=dt*(2+k);q.rotation.y+=dt*3});
+   if(!up&&h.trig>.8&&h.fcd<0)cast(h);
+   if((form===0||form===6)&&h.p.y<size*.45&&h.vel.y<-size*1.5&&h.fcd<0){h.fcd=.8;const p=h.p.clone().setY(.2);ringFx(p,0xff6a14);splash(p,40,size*.3,0xff6a14);mark(scene,p,size*.7).rotation.x=-Math.PI/2;for(const f of alive())if(f.g.position.distanceTo(p)<size*4)hurt(f,70,V(0,18,0))}});
+  if(formT<=0)endForm()}
+ for(let i=shards.length-1;i>=0;i--){const q=shards[i];q.t-=dt;q.o.position.addScaledVector(q.v,dt);const f=nearest(q.o.position,.8);if(f){hurt(f,25,q.v.clone().multiplyScalar(.15));q.t=0}if(q.t<=0){scene.remove(q.o);shards.splice(i,1)}}
+ for(let i=flash.length-1;i>=0;i--){flash[i].t-=dt;if(flash[i].t<0){scene.remove(flash[i].o);flash.splice(i,1)}}}
 function pick(){if(cur<10){if(open_(cur))use[cur]=!use[cur]}else if(cur===10){map=(map+1)%3;setMap()}else start();shown=''}
 function start(){if(lv>30)lv=1;if(!use.some((u,i)=>u&&open_(i)))use[2]=true;state='play';hp=100;power=1;boss.visible=false;clearFoes();gibs.forEach(q=>scene.remove(q.o));gibs.length=0;hands.forEach(h=>{h.w=Math.max(0,use.findIndex((u,i)=>u&&open_(i)));h.models.forEach((m,i)=>m.visible=i===h.w);mirrors(h)});wave=0;nextWave()}
 let prev=performance.now(),turned=false;
@@ -134,6 +164,7 @@ function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);pre
    if(state==='play'){if(left){const right=V(-look.z,0,look.x);rig.position.addScaledVector(look,-y*size*2*dt).addScaledVector(right,x*size*2*dt)}
     else{if(lv>=4&&Math.abs(y)>.6&&Math.abs(x)<.5)size=Math.max(2,Math.min(30,size*(1-y*1.6*dt)));if(Math.abs(x)>.7&&!turned){const a=-Math.sign(x)*Math.PI/6,o=rig.position.clone().sub(head_).setY(0);rig.position.add(o.clone().applyAxisAngle(UP,a).sub(o));rig.rotation.y+=a;turned=true}if(Math.abs(x)<.3)turned=false}}}
   const fing=h.models[h.w].fingers;if(fing)fing.forEach(f=>f.rotation.x=-h.trig*1.4);
+  if(h.held&&h.vel.length()>size*2&&h.cool<0){const a=h.held,b=alive().find(e=>e!==a&&e.g.position.distanceTo(a.g.position)<a.g.scale.x+e.g.scale.x+1);if(b){hurt(b,45,h.vel.clone().clampLength(0,40));hurt(a,15);h.cool=.35;buzz(h,1)}}
   if(h.held){const f=h.held,to=h.p.clone().addScaledVector(dirOf(h),h.dist);f.g.position.lerp(to,Math.min(1,dt*10));if(h.w===1||h.w===7)hurt(f,25*dt);if(h.trig>.5){hurt(f,45*dt);if(Math.random()<dt*20)splash(f.g.position,3,f.g.scale.x)}}
   if(h.w!==3&&state==='play'){const f=nearest(h.p,size*.12);if(f&&h.cool<0&&h.vel.length()>size*2){const dmg=[25,35,20,0,15,30,30,45,15,15][h.w],push=h.vel.clone().multiplyScalar(h.w===6?2:.6).clampLength(0,70);if(h.w===5||h.w===7)for(const e of foes)if(e!==f&&e.g.position.distanceTo(h.p)<size*3)e.v.add(h.p.clone().sub(e.g.position).setLength(20));hurt(f,dmg,push);h.cool=.35;const a=gp&&gp.hapticActuators;if(a&&a[0])a[0].pulse(1,90)}}
   const isBall=h.w===3;h.flail.visible=isBall;h.links.forEach(o=>o.visible=isBall&&h.out);h.flail.scale.setScalar(size);
@@ -157,15 +188,16 @@ function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);pre
  if(state==='play'){for(let i=foes.length-1;i>=0;i--){const f=foes[i],g=f.g,sc=g.scale.x,floor=1.75*sc,held=hands.find(h=>h.held===f),catcher=hands.find(h=>h.fist===f);f.t+=dt*7;
   if(f.dead){f.dead-=dt;if(f.dead<=0){scene.remove(g);foes.splice(i,1);hands.forEach(h=>{if(h.held===f)h.held=null;if(h.fist===f)h.fist=null;if(h.hook===f)h.hook=null});continue}}
   let la=0,arm=0,raise=0;
-  if(f.boss&&!f.dead&&special(f,dt)){la=Math.sin(f.t)*.4}else if(held||catcher){la=Math.sin(f.t*2)*.8;arm=Math.sin(f.t*2.3)*1.2;f.atk=0;f.cool=1.5;if(catcher){g.position.add(catcher.p.clone().sub(f.arms[1].fist.getWorldPosition(V())).multiplyScalar(Math.min(1,dt*15)));f.v.set(0,0,0);if(catcher.trig>.5)hurt(f,25*dt)}}
-  else{if(!zeroG)f.v.y-=25*dt;g.position.addScaledVector(f.v,dt);g.rotation.x+=f.spin.x*dt;g.rotation.z+=f.spin.z*dt;
-   if(g.position.y<floor){g.position.y=floor;if(f.v.y<-14)slam(f,-f.v.y*1.5);f.v.y=Math.abs(f.v.y)*.25;f.v.x*=.92;f.v.z*=.92;f.spin.multiplyScalar(.9);
+  if(f.frozen>0&&!held&&!catcher){f.frozen-=dt;f.v.x=f.v.z=0;g.position.y=Math.max(floor,g.position.y-10*dt)}else if(f.boss&&!f.dead&&special(f,dt)){la=Math.sin(f.t)*.4}else if(held||catcher){la=Math.sin(f.t*2)*.8;arm=Math.sin(f.t*2.3)*1.2;f.atk=0;f.cool=1.5;if(catcher){g.position.add(catcher.p.clone().sub(f.arms[1].fist.getWorldPosition(V())).multiplyScalar(Math.min(1,dt*15)));f.v.set(0,0,0);if(catcher.trig>.5)hurt(f,25*dt)}}
+  else{if(f.type===1&&!f.dead&&f.v.length()<12){f.v.multiplyScalar(.9);const d=head_.clone().sub(g.position),n=d.length();d.y+=Math.sin(f.t*.4)*3;g.position.addScaledVector(d.normalize(),(n>size+3?5:0)*dt);g.rotation.set(0,Math.atan2(d.x,d.z),0);if(n<size+4&&(f.cool-=dt)<0){f.cool=2.5;if(safe<=0){hp-=4;safe=1}zap(g.position,head_.clone().setY(head_.y-size*.3),0x88ccff)}}else if(!zeroG)f.v.y-=25*dt;g.position.addScaledVector(f.v,dt);g.rotation.x+=f.spin.x*dt;g.rotation.z+=f.spin.z*dt;
+   if(g.position.y<floor){g.position.y=floor;if(f.from){const m=Math.round(Math.hypot(g.position.x-f.from.x,g.position.z-f.from.z));f.from=null;if(m>5){if(m>best){best=m;try{localStorage.setItem('voidThrow',m)}catch(e){}say('UUSI ENNÄTYS! '+m+' m');hp=Math.min(100,hp+10)}else say('Heitto '+m+' m (ennätys '+best+')')}}if(f.v.y<-14)slam(f,-f.v.y*1.5);f.v.y=Math.abs(f.v.y)*.25;f.v.x*=.92;f.v.z*=.92;f.spin.multiplyScalar(.9);
     if(f.dead)g.rotation.x+=(-1.5-g.rotation.x)*dt*4;else{g.rotation.x*=1-dt*3;g.rotation.z*=1-dt*3;const d=head_.clone().sub(g.position).setY(0),n=d.length();g.rotation.y=Math.atan2(d.x,d.z);
      if(f.atk>0){const before=f.atk;f.atk-=dt;raise=f.atk>.5?-2.6:-1.2;if(before>.4&&f.atk<=.4&&safe<=0&&n<size*.8+sc*2.5){hp-=f.boss?14:5;safe=1;hands.forEach(h=>{const a=h.src&&h.src.gamepad&&h.src.gamepad.hapticActuators;if(a&&a[0])a[0].pulse(1,150)});if(hp<=0){state='title';boss.visible=true}}}
      else if(n>size*.6+sc*1.6){g.position.addScaledVector(d.normalize(),(f.boss?4:3.5)*dt);la=Math.sin(f.t)*.7;arm=-la*.6}
      else if((f.cool-=dt)<0){f.atk=f.boss?1.5:1.1;f.cool=rnd(1,2.2);if(Math.random()<.35)f.v.set(d.z*.2,8,-d.x*.2)}}}}
   f.legs.forEach((l,k)=>l.rotation.x=(k?-1:1)*la);f.arms.forEach((a,k)=>{const to=k===1&&raise?raise:(k?-1:1)*arm;a.rotation.x+=(to-a.rotation.x)*Math.min(1,dt*10);a.elbow.rotation.x=raise&&k===1&&f.atk>.5?-1.2:-.25})}
   if(!foes.length){pause+=dt;if(pause>3){if(wave>=3){lv++;try{localStorage.setItem('voidLv',lv)}catch(e){}map=chap()%3;setMap();state='title';boss.visible=true;shown=''}else{hp=Math.min(100,hp+35);nextWave()}}}}
+ forms(dt,head_);
  rig.updateMatrixWorld(true);const hl=rig.worldToLocal(head_.clone()),yaw=Math.atan2(-look.x,-look.z)-rig.rotation.y;extraArms.position.copy(hl);extraArms.rotation.y=yaw;
  const bone=(m,a,b)=>{const d=b.clone().sub(a);m.position.copy(a).addScaledVector(d,.5);m.scale.y=d.length();m.quaternion.setFromUnitVectors(UP,d.normalize())};
  for(const h of hands){const k=h.src&&h.src.handedness==='left'?-1:1,sh=V(k*.24,-.25,.1).applyAxisAngle(UP,yaw).add(hl),wr=rig.worldToLocal(h.g.localToWorld(V(0,0,.08))),el=sh.clone().lerp(wr,.5).add(V(k*.14,-.15,.08).applyAxisAngle(UP,yaw));bone(h.up,sh,el);bone(h.low,el,wr);h.elb.position.copy(el)}

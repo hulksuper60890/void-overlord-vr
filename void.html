@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Void Overlord</title>
+<style>body{margin:0;background:#0b0418;color:#e9d8ff;font-family:system-ui,sans-serif;display:grid;place-content:center;min-height:100vh;text-align:center}h1{font-size:40px}button{font-size:24px;padding:16px 36px;border:0;border-radius:6px;background:#b56cff;color:#12051f}canvas{position:fixed;left:-9999px}</style></head><body>
+<h1>VOID OVERLORD</h1><p id="info">Avaa VR-laseilla</p><button id="go" hidden>Enter VR</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),UP=V(0,1,0),rnd=(a,b)=>a+Math.random()*(b-a);
+const R=new T.WebGLRenderer({antialias:true});R.xr.enabled=true;document.body.appendChild(R.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.1,2000),rig=new T.Group();rig.add(cam);scene.add(rig);let size=4;
+scene.add(new T.HemisphereLight(0xc9a8ff,0x201030,1));const sun=new T.DirectionalLight(0xffffff,.8);sun.position.set(5,10,6);scene.add(sun);
+// galaksipinta
+function galaxy(){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.fillStyle='#0a0316';x.fillRect(0,0,512,512);
+ for(let i=0;i<14;i++){const px=rnd(40,470),py=rnd(40,470),r=rnd(30,90),g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,['#8a35ffaa','#3550ff88','#ff45c877'][i%3]);g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(px-r,py-r,2*r,2*r)}
+ for(let i=0;i<900;i++){x.fillStyle=i%9?'#ffffff':'#ffd9a0';const s=i%30?1.2:3;x.fillRect(rnd(0,512),rnd(0,512),s,s)}
+ for(let k=0;k<4;k++){const px=rnd(80,430),py=rnd(80,430);for(let i=0;i<220;i++){const a=i*.09+(i%2)*Math.PI,r=i*.2;x.fillStyle=i<30?'#fff3d0':'#c9a0ff';x.fillRect(px+Math.cos(a)*r+rnd(-3,3),py+Math.sin(a)*r*.5+rnd(-3,3),2,2)}}
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t}
+const gal=galaxy(),VOID=new T.MeshStandardMaterial({map:gal,emissive:0xffffff,emissiveMap:gal,emissiveIntensity:.55,roughness:.4});
+const basic=c=>new T.MeshBasicMaterial({color:c}),std=c=>new T.MeshStandardMaterial({color:c,roughness:.5});
+const RIM=new T.MeshBasicMaterial({color:0x9b4dff,transparent:true,opacity:.28,side:T.BackSide,blending:T.AdditiveBlending,depthWrite:false});
+function M(g,m,p,x=0,y=0,z=0){const o=new T.Mesh(g,typeof m==='number'?std(m):m);o.position.set(x,y,z);p.add(o);if(m===VOID){const r=new T.Mesh(g,RIM);r.scale.setScalar(1.09);o.add(r)}return o}
+const ball=(r,m,p,x,y,z)=>M(new T.SphereGeometry(r,20,14),m,p,x,y,z),cone=(r,h,m,p,x,y,z)=>M(new T.ConeGeometry(r,h,10),m,p,x,y,z);
+function limb(p,a,b,r1,r2,m){const d=b.clone().sub(a),o=M(new T.CylinderGeometry(r2,r1,d.length(),14,1,true),m,p);o.position.copy(a).add(b).multiplyScalar(.5);o.quaternion.setFromUnitVectors(UP,d.normalize());ball(r1,m,p,a.x,a.y,a.z);ball(r2,m,p,b.x,b.y,b.z);return o}
+function spikes(p,r,n,len,m){for(let i=0;i<n;i++){const v=1-2*(i+.5)/n,q=Math.sqrt(1-v*v),d=V(Math.cos(i*2.4)*q,v,Math.sin(i*2.4)*q),c=cone(len*.25,len,m,p,d.x*(r+len*.35),d.y*(r+len*.35),d.z*(r+len*.35));c.quaternion.setFromUnitVectors(UP,d)}}
+function head(p,x,y,z,s){const h=new T.Group();h.position.set(x,y,z);h.scale.setScalar(s);p.add(h);ball(.5,VOID,h,0,0,0);
+ for(const k of[-1,1])ball(.09,basic(0xd9b8ff),h,k*.18,.1,.44).scale.set(1.5,.5,.5);
+ for(let i=-4;i<5;i++){const t=cone(.035,.14,basic(0xffffff),h,i*.065,-.17+i*i*.008,.47);t.rotation.x=Math.PI}
+ for(let i=-3;i<4;i++)cone(.09,.6,basic(new T.Color().setHSL((i+3)/8,1,.6)),h,i*.13,.62-Math.abs(i)*.05,-.05).rotation.z=-i*.2}
+// Void Overlord -patsas
+const boss=new T.Group();scene.add(boss);
+limb(boss,V(0,3.4,0),V(0,5.6,.1),.8,1.5,VOID);
+for(const k of[-1,1]){ball(.8,VOID,boss,k*.7,5.7,.6).scale.z=.7;for(let i=0;i<3;i++)ball(.34,VOID,boss,k*.33,3.6+i*.55,.75);
+ limb(boss,V(k*.6,3.3,0),V(k*1.5,1.7,.5),.8,.55,VOID);limb(boss,V(k*1.5,1.7,.5),V(k*1.8,.3,.3),.6,.4,VOID);
+ for(let i=0;i<4;i++){const s=V(k*1.4,5.8-i*.45,-i*.25),e=V(k*(3+i*.2),6.6-i*1.3,-i*.4),h=V(k*(4+i*.3),7.4-i*1.7,.4);limb(boss,s,e,.55-i*.06,.36,VOID);limb(boss,e,h,.42,.26,VOID);
+  if(i===1){const b=ball(.7,VOID,boss,h.x,h.y,h.z);spikes(b,.7,26,.55,std(0x2a1050))}else ball(.42,VOID,boss,h.x,h.y,h.z)}}
+head(boss,0,7.1,.4,1.5);for(const k of[-1,1])for(let i=1;i<4;i++)head(boss,k*i*.75,7-i*.22,-i*.2,1-i*.1);
+// maailma
+const ground=M(new T.CircleGeometry(250,48),0x1a1228,scene);ground.rotation.x=-Math.PI/2;
+for(let i=0;i<90;i++){const a=i*2.4,r=25+i*1.3,m=M(new T.DodecahedronGeometry(rnd(1,5)),0x241838,scene,Math.cos(a)*r,0,Math.sin(a)*r);m.material.flatShading=true;m.scale.y=rnd(1,3)}
+const stars=new T.BufferGeometry();stars.setAttribute('position',new T.Float32BufferAttribute([...Array(1500)].flatMap(()=>V().setFromSphericalCoords(600,rnd(0,1.6),rnd(0,6.3)).toArray()),3));
+const sm=new T.PointsMaterial({color:0xffffff,size:2.5,fog:false});scene.add(new T.Points(stars,sm));
+let uni=0;function universe(){const c=[0x0b0418,0x04101f,0x1f0410,0x02180f][uni++%4];scene.background=new T.Color(c);scene.fog=new T.Fog(c,60,260);sm.color.setHSL(Math.random(),.6,.85)}universe();
+// viholliset
+const foes=[];
+function makeFoe(){const g=new T.Group(),m=std(new T.Color().setHSL(Math.random(),.55,.38));scene.add(g);
+ limb(g,V(0,-.3,0),V(0,.8,0),.55,.85,m);ball(.5,m,g,0,1.7,.1);for(const k of[-1,1]){ball(.1,basic(0xffee33),g,k*.18,1.8,.55);cone(.13,.7,0xeee6d0,g,k*.3,2.25,0).rotation.z=-k*.3;
+  limb(g,V(k*.8,.8,0),V(k*1.4,0,.2),.3,.22,m);limb(g,V(k*1.4,0,.2),V(k*1.5,-.8,.6),.24,.3,m);limb(g,V(k*.4,-.4,0),V(k*.6,-1.7,.1),.35,.25,m)}
+ const f={g,v:V(),spin:V(),hp:100,held:0,cool:2,dead:0};foes.push(f);reset(f);return f}
+function reset(f){const a=rnd(0,6.3),r=rnd(18,40);f.g.position.set(Math.cos(a)*r,2,Math.sin(a)*r);f.g.rotation.set(0,0,0);f.g.scale.setScalar(rnd(1,1.8));f.v.set(0,0,0);f.hp=100;f.dead=0}
+for(let i=0;i<7;i++)makeFoe();
+let state='title',hp=100,power=1,zeroG=false,extra=false;const holes=[];
+function hurt(f,n,push){if(f.dead)return;f.hp-=n*power;if(push){f.v.add(push);f.spin.set(rnd(-4,4),rnd(-4,4),rnd(-4,4))}if(f.hp<=0){f.dead=4;power=Math.min(5,power+.1)}}
+const nearest=(p,r)=>foes.find(f=>p.distanceTo(f.g.position)<f.g.scale.x*1.3+r);
+// kädet ja 10 asetta
+const NAMES=['Isot kourat','Piikkikädet','Nyrkki','Piikkipallo','Musta aukko','Aukkonyrkki','Sateenkaarinyrkki','Piikkiaukkonyrkki','Harppuuna','Laser'];
+const spk=std(0x7b35d0);
+const hands=[0,1].map(i=>{const c=R.xr.getController(i),g=R.xr.getControllerGrip(i);rig.add(c,g);const h={c,g,w:0,p:V(),last:V(),vel:V(),btn:[],trig:0,cool:0};
+ h.models=NAMES.map((n,w)=>{const o=new T.Group();g.add(o);limb(o,V(0,-.02,.35),V(0,0,.05),.085,.065,VOID);
+  if(w<2){ball(.08,VOID,o,0,0,0);o.fingers=[-1,0,1].map(k=>{const f=new T.Group();f.position.set(k*.06,0,-.05);o.add(f);limb(f,V(),V(0,0,-.12),.032,.025,VOID);cone(.025,.13,basic(0xd9b8ff),f,0,0,-.19).rotation.x=-Math.PI/2;return f});if(w)spikes(o,.08,18,.11,spk)}
+  if(w===2||w>4&&w<8){const f=ball(.13,w===5||w===7?basic(0x05000a):VOID,o,0,0,-.06);if(w===5||w===7){M(new T.TorusGeometry(.17,.015,8,32),basic(0xb56cff),f)}if(w===6)for(let k=0;k<6;k++)M(new T.TorusGeometry(.14+k*.012,.008,6,28),basic(new T.Color().setHSL(k/6,1,.55)),f).rotation.y=k*.5;if(w===7)spikes(f,.13,22,.14,spk)}
+  if(w===3){h.flail=new T.Group();scene.add(h.flail);ball(.14,VOID,h.flail,0,0,0);spikes(h.flail,.14,26,.13,spk);h.fv=V();h.links=[1,2,3,4,5].map(()=>ball(.025,0x8a70b0,scene))}
+  if(w===4){ball(.07,basic(0),o,0,0,-.18);M(new T.TorusGeometry(.11,.012,8,32),basic(0xff8ad8),o,0,0,-.18)}
+  if(w===8){limb(o,V(0,0,0),V(0,0,-.3),.06,.04,std(0x555066));cone(.05,.18,0xcfd8e2,o,0,0,-.42).rotation.x=-Math.PI/2}
+  if(w===9){limb(o,V(0,0,0),V(0,0,-.3),.08,.07,std(0x333044));ball(.05,basic(0xff3060),o,0,0,-.34)}
+  o.visible=!w;return o});
+ h.line=M(new T.CylinderGeometry(1,1,1,8),basic(0xff3060),scene);h.line.visible=false;
+ c.addEventListener('connected',e=>h.src=e.data);c.addEventListener('selectstart',()=>{if(state==='title')start();else fire(h)});
+ c.addEventListener('squeezestart',()=>{let f=nearest(h.p,size*.15);if(!f){const d=dirOf(h);let best=.93;for(const e of foes){const t=e.g.position.clone().sub(h.p).normalize().dot(d);if(t>best){best=t;f=e}}}if(f){h.held=f;f.held++;h.dist=h.p.distanceTo(f.g.position)}});
+ c.addEventListener('squeezeend',()=>{if(h.held){h.held.held--;h.held.v.copy(h.vel).multiplyScalar(1+h.dist/size/3).clampLength(0,90);h.held=null}});
+ return h});
+const dirOf=h=>V(0,0,-1).applyQuaternion(h.c.getWorldQuaternion(new T.Quaternion()));
+function fire(h){if(h.w===3){h.out=!h.out;h.flail.position.copy(h.p);h.fv.copy(h.vel).addScaledVector(dirOf(h),size*6)}
+ if(h.w===4){const o=ball(1,basic(0),scene);o.position.copy(h.p);M(new T.TorusGeometry(1.8,.18,8,40),basic(0xb56cff),o);holes.push({o,v:dirOf(h).multiplyScalar(30),t:5})}
+ if(h.w===8){const d=dirOf(h);let best=.95;h.hook=null;for(const f of foes){const t=f.g.position.clone().sub(h.p).normalize().dot(d);if(t>best){best=t;h.hook=f}}if(h.hook)hurt(h.hook,30)}}
+const extraArms=new T.Group();rig.add(extraArms);
+const ex=[0,1,2,3,4,5].map(i=>{const k=i%2?1:-1,a=new T.Group();a.position.set(k*.35,-.35-Math.floor(i/2)*.2,.25);extraArms.add(a);limb(a,V(),V(k*.45,.1,0),.08,.06,VOID);limb(a,V(k*.45,.1,0),V(k*.65,.15,-.4),.065,.045,VOID);ball(.09,VOID,a,k*.65,.15,-.4);return a});extraArms.visible=false;
+// teksti
+const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const cx=cv.getContext('2d'),tex=new T.CanvasTexture(cv),panel=M(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}),rig);panel.renderOrder=9;let shown='';
+function draw(){const k=[state,hp|0,hands[0].w,hands[1].w,power.toFixed(1)].join();if(k===shown)return;shown=k;cx.clearRect(0,0,1024,512);cx.textAlign='center';
+ const t=(s,y,z,c='#fff')=>{cx.fillStyle=c;cx.font='bold '+z+'px sans-serif';cx.fillText(s,512,y)};
+ if(state==='title'){cx.fillStyle='#12051fdd';cx.fillRect(0,140,1024,372);t('VOID OVERLORD',215,70,'#c48bff');t('Liipaisin: ALOITA',280,46);['A / X: vaihda ase · Grip: tartu tai telekinesia','Y: lisäkädet · B: painovoima pois','Oikea sauva ylös/alas: koko · Oikea sauvan klikkaus: uusi universumi','Vasen sauva: liiku · sen klikkaus: valikko'].forEach((s,i)=>t(s,345+i*45,28))}
+ else t(NAMES[hands[0].w]+' | '+NAMES[hands[1].w]+'   HP '+(hp|0)+'   Voima x'+power.toFixed(1),45,30);tex.needsUpdate=true}
+function start(){state='play';hp=100;power=1;boss.visible=false;foes.forEach(reset)}
+let prev=performance.now(),turned=false;
+function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);prev=now;rig.scale.setScalar(size);
+ const head_=V().setFromMatrixPosition(cam.matrixWorld),look=cam.getWorldDirection(V()).setY(0).normalize();
+ for(const h of hands){const l=h.g.position;h.vel.copy(l).sub(h.last).multiplyScalar(size/Math.max(dt,.001)).applyQuaternion(rig.quaternion);h.last.copy(l);h.g.getWorldPosition(h.p);h.cool-=dt;
+  const gp=h.src&&h.src.gamepad;let x=0,y=0,left=h.src&&h.src.handedness==='left';
+  if(gp){x=gp.axes[2]||0;y=gp.axes[3]||0;h.trig=gp.buttons[0]?gp.buttons[0].value:0;
+   const hit=i=>{const d=!!(gp.buttons[i]&&gp.buttons[i].pressed),r=d&&!h.btn[i];h.btn[i]=d;return r};
+   if(hit(4)){h.w=(h.w+1)%10;h.models.forEach((m,i)=>m.visible=i===h.w);h.out=false;h.hook=null}
+   if(hit(5)){if(left){extra=!extra;extraArms.visible=extra}else zeroG=!zeroG}
+   if(hit(3)){if(left){state='title';boss.visible=true;rig.position.set(0,0,0);rig.rotation.set(0,0,0);size=4}else universe()}
+   if(state==='play'){if(left){const right=V(-look.z,0,look.x);rig.position.addScaledVector(look,-y*size*2*dt).addScaledVector(right,x*size*2*dt)}
+    else{if(Math.abs(y)>.6&&Math.abs(x)<.5)size=Math.max(2,Math.min(30,size*(1-y*dt)));if(Math.abs(x)>.7&&!turned){const a=-Math.sign(x)*Math.PI/6,o=rig.position.clone().sub(head_).setY(0);rig.position.add(o.clone().applyAxisAngle(UP,a).sub(o));rig.rotation.y+=a;turned=true}if(Math.abs(x)<.3)turned=false}}}
+  const fing=h.models[h.w].fingers;if(fing)fing.forEach(f=>f.rotation.x=-h.trig*1.4);
+  if(h.held){const f=h.held,to=h.p.clone().addScaledVector(dirOf(h),h.dist);f.g.position.lerp(to,Math.min(1,dt*10));if(h.w===1||h.w===7)hurt(f,25*dt);if(h.trig>.5)hurt(f,15*dt)}
+  if(h.w!==3&&state==='play'){const f=nearest(h.p,size*.12);if(f&&h.cool<0&&h.vel.length()>size*2){const dmg=[25,35,20,0,15,30,30,45,15,15][h.w],push=h.vel.clone().multiplyScalar(h.w===6?2:.6).clampLength(0,70);if(h.w===5||h.w===7)for(const e of foes)if(e!==f&&e.g.position.distanceTo(h.p)<size*3)e.v.add(h.p.clone().sub(e.g.position).setLength(20));hurt(f,dmg,push);h.cool=.35;const a=gp&&gp.hapticActuators;if(a&&a[0])a[0].pulse(1,90)}}
+  const isBall=h.w===3;h.flail.visible=isBall;h.links.forEach(o=>o.visible=isBall&&h.out);h.flail.scale.setScalar(size);
+  if(isBall){const b=h.flail.position;if(!h.out){b.copy(h.g.localToWorld(V(0,0,-.2)));h.fv.copy(h.vel)}else{const old=b.clone();if(!zeroG)h.fv.y-=30*dt;b.addScaledVector(h.fv,dt);const d=b.clone().sub(h.p),L=size*2.5;if(d.length()>L)b.copy(h.p).add(d.setLength(L));b.y=Math.max(size*.2,b.y);h.fv.copy(b).sub(old).divideScalar(Math.max(dt,.001)).multiplyScalar(.995)}
+   h.links.forEach((o,i)=>{o.scale.setScalar(size);o.position.copy(h.p).lerp(b,(i+1)/6)});const f=nearest(b,size*.2);if(f&&h.fv.length()>size*2&&h.cool<0){hurt(f,35,h.fv.clone().multiplyScalar(.7).clampLength(0,60));h.cool=.35}}
+  let end=null;if(h.w===8&&h.hook&&h.trig>.5){end=h.hook.g.position;h.hook.v.copy(h.p).sub(end).multiplyScalar(2)}
+  if(h.w===9&&h.trig>.3){const d=dirOf(h);let n=0;end=h.p.clone();for(;n<150;n+=1.5){end.addScaledVector(d,1.5);const f=nearest(end,0);if(f){hurt(f,45*dt);break}}}
+  h.line.visible=!!end;if(end){const d=end.clone().sub(h.p);h.line.position.copy(h.p).addScaledVector(d,.5);h.line.scale.set(size*.02,d.length(),size*.02);h.line.quaternion.setFromUnitVectors(UP,d.normalize());h.line.material.color.set(h.w===8?0xaab0c0:0xff3060)}
+  if(extra&&h.vel.length()>size*2.5&&state==='play'&&h.cool<0){const f=nearest(head_,size*1.2);if(f){hurt(f,30,h.vel.clone().clampLength(0,40));h.cool=.35}}}
+ ex.forEach((a,i)=>a.rotation.y=(i%2?1:-1)*(Math.sin(now*.004+i)*.3+hands[i%2].trig*.8));
+ for(let i=holes.length-1;i>=0;i--){const q=holes[i];q.t-=dt;q.o.position.addScaledVector(q.v,dt);q.v.multiplyScalar(1-dt*1.5);q.o.rotation.z+=dt*8;for(const f of foes){const d=q.o.position.clone().sub(f.g.position),n=d.length();if(n<30){f.v.addScaledVector(d.normalize(),70*dt);if(n<4)hurt(f,30*dt)}}if(q.t<0){scene.remove(q.o);holes.splice(i,1)}}
+ if(state==='play')for(const f of foes){const g=f.g,floor=1.9*g.scale.x;
+  if(f.dead){f.dead-=dt;if(f.dead<=0)reset(f)}
+  if(!f.held){if(!zeroG)f.v.y-=25*dt;g.position.addScaledVector(f.v,dt);g.rotation.x+=f.spin.x*dt;g.rotation.z+=f.spin.z*dt;
+   if(g.position.y<floor){g.position.y=floor;if(f.v.y<-18)hurt(f,15);f.v.y=Math.abs(f.v.y)*.25;f.v.x*=.92;f.v.z*=.92;f.spin.multiplyScalar(.9);
+    if(f.dead)g.rotation.x+=(-1.5-g.rotation.x)*dt*4;else{g.rotation.x*=1-dt*3;g.rotation.z*=1-dt*3;const d=head_.clone().sub(g.position).setY(0),n=d.length();g.rotation.y=Math.atan2(d.x,d.z);
+     if(n>size*.8+2)g.position.addScaledVector(d.normalize(),3.5*dt);else if((f.cool-=dt)<0){f.cool=2.5;hp-=5;if(hp<=0){state='title';boss.visible=true}}}}}
+  else{g.rotation.x+=dt*2;g.position.y=Math.max(floor,g.position.y)}}
+ gal.offset.x+=dt*.01;boss.position.set(0,0,-20);boss.rotation.y=Math.sin(now*.0005)*.3;draw();
+ panel.position.copy(rig.worldToLocal(head_.clone().addScaledVector(cam.getWorldDirection(V()),size*1.6)));panel.lookAt(head_);R.render(scene,cam)}
+const go=document.getElementById('go'),info=document.getElementById('info');
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok){go.hidden=false;info.textContent='Paina nappia ja aloita'}});
+go.onclick=async()=>{try{await R.xr.setSession(await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}));R.setAnimationLoop(step)}catch(e){info.textContent='VR ei käynnistynyt: '+e.message}};
+</script></body></html>
